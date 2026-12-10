@@ -588,13 +588,30 @@ listSaved();restoreCurrent();
       best=best||"gemini-flash-latest";lset(MK,best);return best;
     });
   }
-  function askGroq(p){
-    var m=($("aigm").value.trim()||lget(MK)||"");if(!m||/^gemini/i.test(m))m="llama-3.3-70b-versatile";
-    return fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json","Authorization":"Bearer "+lget(KK)},body:JSON.stringify({model:m,temperature:0.7,messages:[{role:"user",content:p}]})}).then(function(r){
+  var GQ="https://api.groq.com/openai/v1/";
+  function groqModel(){
+    var m=$("aigm").value.trim()||lget(MK)||"";
+    if(m&&/^[A-Za-z0-9._\/-]+$/.test(m)&&!/^gemini/i.test(m)&&m.indexOf("http")!==0)return Promise.resolve(m);
+    return fetch(GQ+"models",{signal:ctl.signal,headers:{"Authorization":"Bearer "+lget(KK)}}).then(function(r){
       return r.json().catch(function(){return {}}).then(function(j){
-        if(!r.ok){var c=r.status===429?"rate_limited":(r.status===401||r.status===403)?"bad_key":(r.status===404||r.status===400)?"no_model":"err";throw {code:c,message:(j.error&&j.error.message)||""}}
-        var c0=(j.choices||[])[0]||{};
-        return {text:(c0.message&&c0.message.content)||"",truncated:c0.finish_reason==="length"};
+        if(!r.ok)throw {code:r.status===401||r.status===403?"bad_key":r.status===429?"rate_limited":"err",message:(j.error&&j.error.message)||""};
+        var ids=(j.data||[]).filter(function(x){return x.active!==false}).map(function(x){return x.id}).filter(function(id){return !/whisper|tts|guard|embed|playai|orpheus|distil/i.test(id)});
+        var pref=[/llama-3\.3-70b/,/gpt-oss-120b/,/llama-4/,/70b/,/gpt-oss/,/llama/,/qwen/];
+        for(var i=0;i<pref.length;i++){for(var k=0;k<ids.length;k++)if(pref[i].test(ids[k]))return ids[k]}
+        if(ids[0])return ids[0];
+        throw {code:"no_model",message:"Groq không trả về model nào"};
+      });
+    });
+  }
+  function askGroq(p){
+    $("aigm").value="";
+    return groqModel().then(function(m){
+      return fetch(GQ+"chat/completions",{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json","Authorization":"Bearer "+lget(KK)},body:JSON.stringify({model:m,temperature:0.7,messages:[{role:"user",content:p}]})}).then(function(r){
+        return r.json().catch(function(){return {}}).then(function(j){
+          if(!r.ok){var c=r.status===429?"rate_limited":(r.status===401||r.status===403)?"bad_key":(r.status===404||r.status===400)?"no_model":"err";if(c==="no_model")lset(MK,"");throw {code:c,message:(j.error&&j.error.message)||("HTTP "+r.status)}}
+          var c0=(j.choices||[])[0]||{};
+          return {text:(c0.message&&c0.message.content)||"",truncated:c0.finish_reason==="length"};
+        });
       });
     });
   }
@@ -668,7 +685,7 @@ listSaved();restoreCurrent();
       }).catch(function(e){
         if(e&&e.name==="AbortError")return;
         var c=e&&e.code;
-        msg(c==="rate_limited"?"AI đang bận hoặc hết hạn mức, thử lại sau.":c==="bad_key"?"Khóa AI không đúng hoặc chưa được bật. Kiểm tra lại khóa.":c==="no_model"?"Không tìm thấy model. Xóa ô Model để trang tự chọn lại, rồi thử lại.":c==="blocked"?"Gemini từ chối nội dung này. Thử đổi yêu cầu.":"Không viết được lúc này. Thử lại sau."+((e&&e.message)?" ("+String(e.message).slice(0,120)+")":""));
+        msg(c==="rate_limited"?"AI đang bận hoặc hết hạn mức, thử lại sau.":c==="bad_key"?"Khóa AI không đúng hoặc chưa được bật. Kiểm tra lại khóa.":c==="no_model"?"Không tìm thấy model. Thử lại một lần nữa."+((e&&e.message)?" ("+String(e.message).slice(0,160)+")":""):c==="blocked"?"Gemini từ chối nội dung này. Thử đổi yêu cầu.":"Không viết được lúc này. Thử lại sau."+((e&&e.message)?" ("+String(e.message).slice(0,120)+")":""));
       });
     }
     document.querySelectorAll(".aibtn").forEach(function(b){b.onclick=function(){run(b.dataset.t)}});
