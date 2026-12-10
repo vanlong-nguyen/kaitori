@@ -213,6 +213,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
     <h1>買取表 – Tạo bảng giá thu mua</h1>
     <h2 style="margin-top:4px">Bản đã lưu</h2>
     <div style="display:flex;gap:6px"><input id="sname" placeholder="Tên bản, ví dụ: Giá tháng 11"><button type="button" id="sbtn" style="white-space:nowrap">Lưu bản này</button></div>
+    <div style="display:flex;gap:6px;margin-top:6px"><button type="button" class="sec" id="xpt" style="flex:1">Xuất bản này ra file (gửi sang máy khác)</button><button type="button" class="sec" id="imp" style="flex:1">Nhập file từ máy khác</button><input type="file" id="impf" accept=".json,application/json" hidden></div>
     <div id="smsg" style="font-size:12px;color:var(--mute);margin:4px 0"></div>
     <div id="saved"></div>
     <label>Tên cửa hàng</label><input id="shop" value="○○リサイクルショップ">
@@ -548,6 +549,28 @@ $("sbtn").onclick=function(){
     if(old&&!confirm("Đã có bản tên “"+n+"”. Ghi đè?"))return;
     return dbx("readwrite",function(st){return st.put({name:n,ts:Date.now(),data:JSON.parse(JSON.stringify(snapshot()))})}).then(function(){smsg("Đã lưu “"+n+"”.");$("sname").value=n;listSaved()});
   }).catch(function(){smsg("Không lưu được. Trình duyệt có thể đang chặn lưu trữ.")});
+};
+$("xpt").onclick=function(){
+  var n=($("sname").value.trim()||"bang-gia").replace(/[\\\/:*?"<>|]/g,"_"),fn=n+".kaitori.json";
+  var blob=new Blob([JSON.stringify({kaitori:1,name:n,data:snapshot()})],{type:"application/json"});
+  var f=null;try{f=new File([blob],fn,{type:"application/json"})}catch(e){}
+  if(f&&navigator.canShare&&navigator.canShare({files:[f]})){
+    navigator.share({files:[f],title:n}).then(function(){smsg("Đã gửi file “"+fn+"”.")},function(e){if(e&&e.name!=="AbortError")dl()});
+  }else dl();
+  function dl(){var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();smsg("Đã tải file “"+fn+"” về máy. Gửi file này sang máy kia (Zalo, LINE, Drive, email…) rồi bấm Nhập file.")}
+};
+$("imp").onclick=function(){$("impf").click()};
+$("impf").onchange=function(e){
+  var f=e.target.files[0];e.target.value="";if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){
+    try{
+      var j=JSON.parse(rd.result);if(!j||!j.data||!j.data.items)throw 0;
+      var n=j.name||f.name.replace(/\.kaitori\.json$|\.json$/,"")||"Bản nhập";
+      dbx("readwrite",function(st){return st.put({name:n,ts:Date.now(),data:j.data})}).then(function(){listSaved();openSaved(n);smsg("Đã nhập và mở bản “"+n+"”.")}).catch(function(){smsg("Không lưu được bản nhập.")});
+    }catch(x){smsg("File này không đúng định dạng. Hãy chọn file .kaitori.json đã xuất.")}
+  };
+  rd.readAsText(f);
 };
 var RS=true,tm2;
 function saveIdb(){clearTimeout(tm2);tm2=setTimeout(function(){
