@@ -228,6 +228,12 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
     </div>
     <div id="aib" hidden class="aib">
       <h2 style="margin:6px 0 6px">Trợ lý AI viết bài</h2>
+      <div id="aig" hidden>
+        <label>Khóa Gemini (chỉ lưu trên trình duyệt này)</label>
+        <input id="aigk" type="password" placeholder="Dán khóa lấy từ Google AI Studio" autocomplete="off">
+        <div class="row"><div><label>Model (để trống = tự chọn)</label><input id="aigm" placeholder="tự chọn"></div><div style="align-self:end"><button type="button" id="aigs" style="width:100%">Lưu khóa</button></div></div>
+        <div style="font-size:12px;color:var(--mute);margin-top:4px">Tạo khóa tại aistudio.google.com (Get API key). Hạn mức và giá do Google quy định.</div>
+      </div>
       <div class="row"><div><label>Ngôn ngữ</label><select id="ailang"><option value="tiếng Nhật">日本語</option><option value="tiếng Việt">Tiếng Việt</option><option value="tiếng Anh">English</option></select></div><div><label>Giọng văn</label><select id="aitone"><option value="thân thiện, lịch sự">Thân thiện</option><option value="mạnh mẽ, thu hút, nhấn mạnh giá cao">Thu hút</option><option value="trang trọng, đáng tin cậy">Trang trọng</option></select></div></div>
       <div class="chips"><button type="button" class="chip aibtn" data-t="slogan">Khẩu hiệu</button><button type="button" class="chip aibtn" data-t="note">Ghi chú cuối bảng</button><button type="button" class="chip aibtn" data-t="post">Bài đăng SNS</button></div>
       <label>Viết cho bảng nào</label>
@@ -556,14 +562,54 @@ function restoreCurrent(){
 }
 listSaved();restoreCurrent();
 (function(){
-  if(!window.claude||!claude.use)return;
-  claude.use("sample").then(function(sample){
-    if(!sample)return;
-    $("aib").hidden=false;
-    var ctl=null,TK="kaitori-tpl";
-    function msg(t){$("aimsg").textContent=t||""}
-    try{$("aitpl").value=localStorage.getItem(TK)||""}catch(e){}
-    $("aitpl").oninput=function(){try{localStorage.setItem(TK,$("aitpl").value)}catch(e){}};
+  var KK="kaitori-gkey",MK="kaitori-gmodel",TK="kaitori-tpl",GB="https://generativelanguage.googleapis.com/v1beta/",sampleFn=null,ctl=null;
+  function lget(k){try{return localStorage.getItem(k)||""}catch(e){return ""}}
+  function lset(k,v){try{if(v)localStorage.setItem(k,v);else localStorage.removeItem(k)}catch(e){}}
+  function msg(t){$("aimsg").textContent=t||""}
+  var wantG=!!lget(KK)||location.hash==="#ai";
+  var P=(window.claude&&claude.use)?claude.use("sample").catch(function(){return null}):Promise.resolve(null);
+  P.then(function(sample){
+    sampleFn=sample||null;
+    if(!sampleFn&&!wantG)return;
+    $("aib").hidden=false;$("aig").hidden=!!sampleFn;
+    setup();
+  });
+  function gerr(r,j){var c=r.status===429?"rate_limited":(r.status===400||r.status===401||r.status===403)?"bad_key":r.status===404?"no_model":"err";return {code:c,message:(j&&j.error&&j.error.message)||""}}
+  function gjson(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw gerr(r,j);return j})}
+  function pickModel(){
+    var m=$("aigm").value.trim()||lget(MK);
+    if(m)return Promise.resolve(m);
+    return fetch(GB+"models?pageSize=200",{headers:{"x-goog-api-key":lget(KK)}}).then(gjson).then(function(j){
+      var best=null,bv=-1;
+      (j.models||[]).forEach(function(x){
+        var n=(x.name||"").replace("models/",""),mm=/^gemini-(\d+(?:\.\d+)?)-flash$/.exec(n);
+        if(mm&&(x.supportedGenerationMethods||[]).indexOf("generateContent")>-1&&parseFloat(mm[1])>bv){bv=parseFloat(mm[1]);best=n}
+      });
+      best=best||"gemini-flash-latest";lset(MK,best);return best;
+    });
+  }
+  function askGemini(p,onText){
+    if(!lget(KK))return Promise.reject({code:"no_key"});
+    return pickModel().then(function(model){
+      return fetch(GB+"models/"+model+":generateContent",{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json","x-goog-api-key":lget(KK)},body:JSON.stringify({contents:[{parts:[{text:p}]}]})}).then(gjson).then(function(j){
+        var c=(j.candidates||[])[0]||{},t=((c.content&&c.content.parts)||[]).map(function(x){return x.text||""}).join("");
+        if(!t&&j.promptFeedback)throw {code:"blocked"};
+        return {text:t,truncated:c.finishReason==="MAX_TOKENS"};
+      },function(e){if(e&&e.code==="no_model")lset(MK,"");throw e});
+    });
+  }
+  function ask(p,onText){
+    if(sampleFn)return sampleFn(p,{signal:ctl.signal,cache:false,modelTier:"quick",onText:onText});
+    return askGemini(p,onText);
+  }
+  function setup(){
+    $("aigk").value=lget(KK);$("aigm").value=lget(MK);
+    $("aigs").onclick=function(){
+      var k=$("aigk").value.trim();lset(KK,k);lset(MK,$("aigm").value.trim());
+      msg(k?"Đã lưu khóa trên trình duyệt này.":"Đã xóa khóa.");
+    };
+    try{$("aitpl").value=lget(TK)}catch(e){}
+    $("aitpl").oninput=function(){lset(TK,$("aitpl").value)};
     function refreshSrc(){
       var sel=$("aisrc"),cur=sel.value;
       dbx("readonly",function(st){return st.getAll()}).then(function(a){
@@ -593,6 +639,7 @@ listSaved();restoreCurrent();
     }
     function run(task){
       var lang=$("ailang").value,tone=$("aitone").value,t,tpl=$("aitpl").value.trim();
+      if(!sampleFn&&!lget(KK)){msg("Hãy dán khóa Gemini rồi bấm Lưu khóa trước.");return}
       if(task==="slogan")t="Viết đúng 1 khẩu hiệu thật ngắn (tối đa 15 ký tự) cho tiêu đề tờ giá thu mua. Chỉ trả về khẩu hiệu.";
       else if(task==="note")t="Viết đúng 1 câu ghi chú ngắn ở cuối bảng giá (ví dụ về việc giá thay đổi theo tình trạng hàng, mời liên hệ). Bắt đầu bằng ký hiệu ※ nếu viết tiếng Nhật. Chỉ trả về câu đó.";
       else if(task==="post")t="Viết một bài đăng mạng xã hội để quảng cáo thu mua dựa trên bảng giá bên dưới: mở đầu thu hút, liệt kê các món kèm giá, nêu địa điểm, kết bằng lời mời liên hệ và vài hashtag. Chỉ dùng đúng thông tin và giá đã cho, không tự thêm số liệu.";
@@ -604,13 +651,13 @@ listSaved();restoreCurrent();
         var p;
         if(task==="tpl")p="Dưới đây là BÀI MẪU mà người dùng đã đăng trước đây, và DỮ LIỆU MỚI của bảng giá thu mua. Hãy viết bài mới theo đúng bài mẫu: giữ nguyên ngôn ngữ, giọng văn, cấu trúc, emoji, ký hiệu, hashtag, cách xuống dòng và cách ghi giá. Chỉ thay phần nội dung theo dữ liệu mới (tên sản phẩm, giá, địa điểm). Nếu bài mẫu có danh sách món thì viết danh sách mới theo đúng định dạng từng dòng đó, đủ số món của dữ liệu mới. Không thêm ý mới, không bịa giá, không giải thích, không dùng markdown, chỉ trả về bài hoàn chỉnh.\n\nBÀI MẪU:\n"+tpl+"\n\nDỮ LIỆU MỚI:\n"+ctx(d);
         else p="Bạn là người viết nội dung quảng cáo cho cửa hàng thu mua (買取). Viết bằng "+lang+", giọng "+tone+". Không giải thích, không dùng markdown, chỉ trả về nội dung dùng được ngay. Không bịa giá hoặc thông tin ngoài dữ liệu.\n\nDữ liệu cửa hàng:\n"+ctx(d)+"\n\nYêu cầu: "+t;
-        return sample(p,{signal:ctl.signal,cache:false,modelTier:"quick",onText:function(r){$("aiout").value=r.text}});
+        return ask(p,function(r){$("aiout").value=r.text});
       }).then(function(r){
         $("aiout").value=(r.text||"").trim();msg(r.truncated?"Kết quả bị cắt bớt, hãy bấm viết lại.":"Xong. Bạn sửa được trực tiếp rồi bấm nút bên dưới để dùng.");
       }).catch(function(e){
         if(e&&e.name==="AbortError")return;
         var c=e&&e.code;
-        msg(c==="rate_limited"?"AI đang bận, thử lại sau ít phút.":c==="not_granted"?"Bạn chưa cho phép dùng AI.":"Không viết được lúc này. Thử lại sau.");
+        msg(c==="rate_limited"?"AI đang bận hoặc hết hạn mức, thử lại sau.":c==="bad_key"?"Khóa Gemini không đúng hoặc chưa được bật. Kiểm tra lại khóa.":c==="no_model"?"Không tìm thấy model. Xóa ô Model để trang tự chọn lại, rồi thử lại.":c==="blocked"?"Gemini từ chối nội dung này. Thử đổi yêu cầu.":"Không viết được lúc này. Thử lại sau."+((e&&e.message)?" ("+String(e.message).slice(0,120)+")":""));
       });
     }
     document.querySelectorAll(".aibtn").forEach(function(b){b.onclick=function(){run(b.dataset.t)}});
@@ -623,7 +670,7 @@ listSaved();restoreCurrent();
       function fb(){$("aiout").select();try{document.execCommand("copy");msg("Đã sao chép.")}catch(e){msg("Hãy bôi đen và sao chép thủ công.")}}
       if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){msg("Đã sao chép.")},fb);else fb();
     };
-  }).catch(function(){});
+  }
 })();
 $("reset").onclick=function(){if(confirm("Xóa hết nội dung đã nhập?")){try{localStorage.removeItem(KEY)}catch(e){}dbx("readwrite",function(st){return st.delete("__current")}).catch(function(){}).then(function(){location.reload()})}};
 $("bulk").onclick=function(){$("bulkf").click()};
