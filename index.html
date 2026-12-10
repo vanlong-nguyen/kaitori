@@ -157,6 +157,34 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .s-name{flex:1;display:flex;align-items:center;justify-content:center;padding:4px 8px 8px}
 .s-prices{display:flex;flex-direction:column;height:calc(var(--rows,1)*var(--rh));margin-top:auto}
 .s-pr{flex:1;align-items:center;padding:0 8px}
+/* ===== Poster ===== */
+.poster{background:linear-gradient(180deg,#e3f5ff 0%,#fff 60%)!important;border:6px solid #7fd8f5!important;border-radius:22px;padding:24px!important}
+.pz-head{border-radius:18px;background:linear-gradient(90deg,#2f7de1,#58b9ff 55%,#2f7de1);padding:12px 20px;display:flex;align-items:center;justify-content:center;gap:18px;margin-bottom:18px}
+.pz-head .lg{height:96px;width:auto;display:block}
+.pz-h{font-size:80px;font-weight:900;color:#e8282b;line-height:1.1;text-shadow:3px 3px 0 #fff,-3px -3px 0 #fff,3px -3px 0 #fff,-3px 3px 0 #fff,0 3px 0 #fff,0 -3px 0 #fff,3px 0 0 #fff,-3px 0 0 #fff}
+.pz-bn img{width:100%;display:block;border-radius:18px;margin-bottom:18px}
+.pz-grid{display:grid;gap:14px;grid-template-columns:repeat(3,1fr)}
+.p1 .pz-grid{grid-template-columns:1fr;max-width:640px;margin:0 auto}
+.pz-card{position:relative;border:3px solid #7fd8f5;border-radius:20px;background:#fff;padding:10px;display:flex;flex-direction:column;gap:10px}
+.pz-ph{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#9bb;font-size:18px}
+.p1 .pz-ph{aspect-ratio:4/3}
+.pz-ph img{width:100%;height:100%;object-fit:contain;display:block}
+.pz-name{background:var(--c);color:#fff;font-weight:900;font-size:20px;text-align:center;border-radius:16px;padding:8px 8px;min-height:3.3em;display:flex;align-items:center;justify-content:center;line-height:1.3}
+.p1 .pz-name{font-size:30px;min-height:2.6em}
+.pz-price{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:auto;padding:2px 0 4px}
+.pz-kai{background:#e8282b;color:#fff;font-weight:900;font-size:24px;line-height:1.1;border-radius:8px;padding:8px 8px;text-align:center;flex:none}
+.pz-vals{font-weight:900;color:#e8282b;font-size:40px;line-height:1.12;text-shadow:2px 2px 0 #fff,-2px -2px 0 #fff,2px -2px 0 #fff,-2px 2px 0 #fff}
+.pz-vals small{font-size:.55em}
+.p1 .pz-vals{font-size:72px}.p1 .pz-kai{font-size:38px;padding:12px 12px}
+.pz-bar{display:flex;margin-top:16px;background:linear-gradient(90deg,#2f7de1,#58b9ff);border-radius:20px;padding:14px 6px;color:#fff}
+.pz-bi{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:900;font-size:22px;text-align:center;line-height:1.25;padding:0 10px}
+.pz-bi+.pz-bi{border-left:3px solid rgba(255,255,255,.85)}
+.pz-bi img{width:44px;height:44px;flex:none;display:block}
+.pz-foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:16px}
+.pz-place{display:flex;align-items:center;gap:8px;background:#fff;border:4px solid #7fd8f5;border-radius:44px;padding:8px 24px 8px 14px;font-weight:900;font-size:28px;flex:none;max-width:70%}
+.pz-place b{font-size:44px;color:#e8282b;line-height:1.1}
+.pz-note{flex:1;text-align:right;font-size:16px;font-weight:700;color:#444;white-space:pre-line}
+.poster .s-badge{top:14px;left:14px;font-size:16px}
 /* ===== Tự động đổi giao diện theo màn hình ===== */
 #nav,.m{display:none}
 @media(max-width:860px){
@@ -198,6 +226,9 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
       <div><label>Kiểu khung ảnh</label>
         <select id="frame"><option value="f-double">Viền đôi</option><option value="f-corner">Viền kép</option><option value="f-round">Tròn</option><option value="f-plain">Đơn giản</option><option value="f-thick">Viền dày</option><option value="f-rounded">Bo góc</option><option value="f-dashed">Nét đứt</option><option value="f-shadow">Bóng đổ</option><option value="f-polaroid">Polaroid</option><option value="f-gold">Vàng</option><option value="f-arch">Vòm</option><option value="f-ring">Vòng đôi</option></select></div>
     </div>
+    <label>Dạng bảng</label>
+    <select id="layout"><option value="grid">Bảng giá (nhiều món)</option><option value="p3">Poster 3 món</option><option value="p1">Poster 1 món</option></select>
+    <div id="phint" style="font-size:12px;color:var(--mute);margin-top:4px"></div>
     <div class="row">
       <div><label>Kiểu thiết kế</label>
         <select id="theme"><option value="t-classic">Cổ điển</option><option value="t-pop">Pop vui</option><option value="t-lux">Sang trọng (đen vàng)</option><option value="t-sakura">Sakura nhẹ nhàng</option></select></div>
@@ -218,6 +249,10 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
     <input id="foot" value="※価格は状態により変動します。お気軽にご相談ください。">
     <label>Địa điểm thu mua (hiện ở góc dưới bên phải)</label>
     <textarea id="place" rows="3" placeholder="Gõ nội dung tự do, ví dụ: 買取場所：○○店&#10;Để trống thì không hiện"></textarea>
+    <label>Thanh thông tin của Poster (mỗi dòng một ô, tối đa 3)</label>
+    <textarea id="pzbar" rows="3">現金対応
+大量買取もご相談ください！
+お気軽にDMでお問い合わせください！</textarea>
     <label>Chất lượng ảnh tải về</label>
     <select id="q"><option value="2">Thường</option><option value="3">Cao</option><option value="4" selected>Rất cao</option><option value="5">Tối đa</option></select>
     <label>Xóa nền ảnh sản phẩm</label>
@@ -254,7 +289,41 @@ function pinSrc(){
   var c=$("theme").value==="t-lux"?"#c9a24b":$("color").value;
   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M16 2C9.9 2 5 6.9 5 13c0 8.2 11 17 11 17s11-8.8 11-17C27 6.9 22.1 2 16 2z" fill="'+c+'"/><circle cx="16" cy="13" r="4.6" fill="#fff"/></svg>');
 }
+function pzIco(k){
+  var P={coin:'<circle cx="24" cy="24" r="17"/><path d="M17 15l7 10 7-10M17 26h14M17 31h14M24 25v12"/>',box:'<path d="M24 6L40 14V34L24 42L8 34V14Z"/><path d="M8 14L24 22L40 14M24 22V42"/>',phone:'<rect x="14" y="5" width="20" height="38" rx="4"/><path d="M21 38h6"/>'};
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+P[k]+'</svg>');
+}
+function pzVals(it){
+  var f=fl(it),a=[];
+  if(f.indexOf("t")>-1)a.push(pv(it.t));
+  if(f.indexOf("a")>-1)a.push(pv(it.p));
+  if(f.indexOf("b")>-1)a.push(pv(it.b));
+  return a.map(function(v,i){return '<div class="pz-pv">'+(i?'/':'')+esc(v)+'<small>円</small></div>'}).join("");
+}
+function posterDraw(){
+  var s=$("sheet"),L=$("layout").value,n=L==="p1"?1:3,list=items.slice(0,n);
+  s.className="poster "+L+" "+$("bg").value;s.style.removeProperty("background-color");
+  if($("bg").value==="bg-custom")s.style.setProperty("background-color",$("bgc").value,"important");
+  s.style.setProperty("--c",$("color").value);s.style.setProperty("--t",$("tc").value);
+  $("phint").textContent="Poster chỉ dùng "+n+" sản phẩm đầu tiên trong danh sách"+(items.length>n?" (còn "+(items.length-n)+" món không hiện).":".");
+  var head=X.banner?'<div class="pz-bn"><img src="'+X.banner+'" alt=""></div>':
+    '<div class="pz-head">'+(X.logo?'<img class="lg" src="'+X.logo+'" alt="">':'')+'<div class="pz-h">'+esc($("slogan").value||$("title").value)+'</div></div>';
+  var cards=list.map(function(it){
+    return '<div class="pz-card">'+(it.d?'<div class="s-badge">'+esc(it.d)+'</div>':'')+
+      '<div class="pz-ph">'+(it.img?'<img src="'+((it.rm&&it.cut)?it.cut:it.img)+'" alt="">':'<span>写真</span>')+'</div>'+
+      '<div class="pz-name">'+esc(it.n)+'</div>'+
+      '<div class="pz-price"><div class="pz-kai">買<br>取</div><div class="pz-vals">'+pzVals(it)+'</div></div></div>';
+  }).join("");
+  var bar=$("pzbar").value.split("\n").filter(function(x){return x.trim()}).slice(0,3),ic=["coin","box","phone"];
+  var barH=bar.length?'<div class="pz-bar">'+bar.map(function(t,i){return '<div class="pz-bi"><img src="'+pzIco(ic[i])+'" alt=""><span>'+esc(t)+'</span></div>'}).join("")+'</div>':"";
+  var pl=$("place").value.trim();
+  var foot=(pl||$("foot").value)?'<div class="pz-foot">'+(pl?'<div class="pz-place"><img class="s-pin" src="'+pinSrc()+'" alt="">買取場所：<b>'+esc(pl)+'</b></div>':'')+'<div class="pz-note">'+esc($("foot").value)+'</div></div>':"";
+  s.innerHTML=head+'<div class="pz-grid">'+cards+'</div>'+barH+foot;
+  fit();save();
+}
 function drawSheet(){
+  if($("layout").value!=="grid"){posterDraw();return}
+  $("phint").textContent="";
   var s=$("sheet");s.className=$("theme").value+" "+$("bg").value;s.style.removeProperty("background-color");if($("bg").value==="bg-custom")s.style.setProperty("background-color",$("bgc").value,"important");s.style.setProperty("--c",$("color").value);s.style.setProperty("--t",$("tc").value);
   var mr=1;items.forEach(function(it){var f=fl(it),n=(f.indexOf("t")>-1)+(f.indexOf("a")>-1)+(f.indexOf("b")>-1);if(n>mr)mr=n});
   var cards=items.map(function(it,idx){
@@ -286,7 +355,7 @@ function drawList(){
     l.appendChild(d);
   });
 }
-["shop","title","date","cols","color","frame","theme","slogan","bg","bgc","tc","foot","place"].forEach(function(id){$(id).oninput=drawSheet;$(id).onchange=drawSheet});
+["shop","title","date","cols","color","frame","theme","slogan","bg","bgc","tc","foot","place","layout","pzbar"].forEach(function(id){$(id).oninput=drawSheet;$(id).onchange=drawSheet});
 $("add").onclick=function(){items.push({n:"商品名",t:"0",f:"t",img:""});drawList();drawSheet()};
 $("print").onclick=function(){window.print()};
 $("grid16").onclick=function(){$("cols").value="4";while(items.length<16)items.push({n:"商品名",t:"0",f:"t",img:""});drawList();drawSheet()};
@@ -324,7 +393,7 @@ $("ox").onclick=function(){$("out").hidden=true};
   var b=document.createElement("button");b.style.background=c;b.title=c;b.setAttribute("aria-label","Màu "+c);
   b.onclick=function(){$("color").value=c;drawSheet()};$("sw").appendChild(b)});
 var X={logo:"",banner:""};
-var IDS=["shop","title","date","cols","color","frame","theme","slogan","bg","bgc","tc","foot","place","q","tol"],KEY="kaitori-v1",tm;
+var IDS=["shop","title","date","cols","color","frame","theme","slogan","bg","bgc","tc","foot","place","layout","pzbar","q","tol"],KEY="kaitori-v1",tm;
 function fit(){
   var s=$("sheet"),f=$("fit"),w=f.parentNode.clientWidth||900,k=Math.min(1,w/900);
   s.style.transform="scale("+k+")";f.style.width=900*k+"px";f.style.height=s.offsetHeight*k+"px";
