@@ -226,6 +226,23 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
       <div><label>Kiểu khung ảnh</label>
         <select id="frame"><option value="f-double">Viền đôi</option><option value="f-corner">Viền kép</option><option value="f-round">Tròn</option><option value="f-plain">Đơn giản</option><option value="f-thick">Viền dày</option><option value="f-rounded">Bo góc</option><option value="f-dashed">Nét đứt</option><option value="f-shadow">Bóng đổ</option><option value="f-polaroid">Polaroid</option><option value="f-gold">Vàng</option><option value="f-arch">Vòm</option><option value="f-ring">Vòng đôi</option></select></div>
     </div>
+    <div id="aib" hidden class="aib">
+      <h2 style="margin:6px 0 6px">Trợ lý AI viết bài</h2>
+      <div class="row"><div><label>Ngôn ngữ</label><select id="ailang"><option value="tiếng Nhật">日本語</option><option value="tiếng Việt">Tiếng Việt</option><option value="tiếng Anh">English</option></select></div><div><label>Giọng văn</label><select id="aitone"><option value="thân thiện, lịch sự">Thân thiện</option><option value="mạnh mẽ, thu hút, nhấn mạnh giá cao">Thu hút</option><option value="trang trọng, đáng tin cậy">Trang trọng</option></select></div></div>
+      <div class="chips"><button type="button" class="chip aibtn" data-t="slogan">Khẩu hiệu</button><button type="button" class="chip aibtn" data-t="note">Ghi chú cuối bảng</button><button type="button" class="chip aibtn" data-t="post">Bài đăng SNS</button></div>
+      <label>Viết cho bảng nào</label>
+      <select id="aisrc"><option value="">Bảng đang làm</option></select>
+      <label>Bài mẫu của bạn (dán một bài đã đăng, trang nhớ cho lần sau)</label>
+      <textarea id="aitpl" rows="6" placeholder="Dán bài mẫu vào đây. AI sẽ giữ nguyên cách viết, emoji, hashtag và chỉ đổi sản phẩm, giá."></textarea>
+      <button type="button" id="aitplgo" style="margin-top:6px">Viết theo bài mẫu</button>
+      <label>Hoặc yêu cầu riêng cho AI</label>
+      <textarea id="aireq" rows="2" placeholder="Ví dụ: viết lời giới thiệu ngắn cho cửa hàng, nhấn mạnh thu mua số lượng lớn"></textarea>
+      <button type="button" id="aigo" style="margin-top:6px">Viết theo yêu cầu</button>
+      <label>Kết quả (sửa được)</label>
+      <textarea id="aiout" rows="6"></textarea>
+      <div class="chips"><button type="button" class="chip" id="aiS">Dùng làm khẩu hiệu</button><button type="button" class="chip" id="aiN">Dùng làm ghi chú</button><button type="button" class="chip" id="aiC">Sao chép</button></div>
+      <div id="aimsg" style="font-size:12px;color:var(--mute);margin:4px 0"></div>
+    </div>
     <label>Dạng bảng</label>
     <select id="layout"><option value="grid">Bảng giá (nhiều món)</option><option value="p3">Poster 3 món</option><option value="p1">Poster 1 món</option></select>
     <div id="phint" style="font-size:12px;color:var(--mute);margin-top:4px"></div>
@@ -538,6 +555,76 @@ function restoreCurrent(){
   }).catch(function(){}).then(function(){RS=false});
 }
 listSaved();restoreCurrent();
+(function(){
+  if(!window.claude||!claude.use)return;
+  claude.use("sample").then(function(sample){
+    if(!sample)return;
+    $("aib").hidden=false;
+    var ctl=null,TK="kaitori-tpl";
+    function msg(t){$("aimsg").textContent=t||""}
+    try{$("aitpl").value=localStorage.getItem(TK)||""}catch(e){}
+    $("aitpl").oninput=function(){try{localStorage.setItem(TK,$("aitpl").value)}catch(e){}};
+    function refreshSrc(){
+      var sel=$("aisrc"),cur=sel.value;
+      dbx("readonly",function(st){return st.getAll()}).then(function(a){
+        a=(a||[]).filter(function(r){return r.name.indexOf("__")!==0}).sort(function(p,q){return q.ts-p.ts});
+        sel.innerHTML='<option value="">Bảng đang làm</option>';
+        a.forEach(function(r){var o=document.createElement("option");o.value=r.name;o.textContent=r.name;sel.appendChild(o)});
+        sel.value=cur;if(sel.value!==cur)sel.value="";
+      }).catch(function(){});
+    }
+    var _ls=listSaved;listSaved=function(){_ls();refreshSrc()};
+    refreshSrc();
+    function getData(){
+      var n=$("aisrc").value;
+      if(!n)return Promise.resolve(snapshot());
+      return dbx("readonly",function(st){return st.get(n)}).then(function(r){return r&&r.data?r.data:snapshot()});
+    }
+    function ctx(d){
+      var F=d.f||{};
+      var l=(d.items||[]).map(function(it){
+        var f=fl(it),p=[];
+        if(f.indexOf("t")>-1)p.push(pv(it.t)+"円");
+        if(f.indexOf("a")>-1)p.push("シュリンクあり "+pv(it.p)+"円");
+        if(f.indexOf("b")>-1)p.push("シュリンクなし "+pv(it.b)+"円");
+        return it.n+(p.length?" : "+p.join(" / "):"");
+      }).filter(function(x){return x.trim()&&x.trim()!==": "}).slice(0,40).join("\n");
+      return "Tên cửa hàng: "+(F.shop||"")+"\nĐịa điểm thu mua: "+((F.place||"").trim()||"(chưa có)")+"\nKhẩu hiệu: "+(F.slogan||"")+"\nDanh sách giá thu mua:\n"+(l||"(chưa có sản phẩm)");
+    }
+    function run(task){
+      var lang=$("ailang").value,tone=$("aitone").value,t,tpl=$("aitpl").value.trim();
+      if(task==="slogan")t="Viết đúng 1 khẩu hiệu thật ngắn (tối đa 15 ký tự) cho tiêu đề tờ giá thu mua. Chỉ trả về khẩu hiệu.";
+      else if(task==="note")t="Viết đúng 1 câu ghi chú ngắn ở cuối bảng giá (ví dụ về việc giá thay đổi theo tình trạng hàng, mời liên hệ). Bắt đầu bằng ký hiệu ※ nếu viết tiếng Nhật. Chỉ trả về câu đó.";
+      else if(task==="post")t="Viết một bài đăng mạng xã hội để quảng cáo thu mua dựa trên bảng giá bên dưới: mở đầu thu hút, liệt kê các món kèm giá, nêu địa điểm, kết bằng lời mời liên hệ và vài hashtag. Chỉ dùng đúng thông tin và giá đã cho, không tự thêm số liệu.";
+      else if(task==="tpl"){if(!tpl){msg("Hãy dán bài mẫu vào ô Bài mẫu trước.");return}}
+      else{t=$("aireq").value.trim();if(!t){msg("Hãy gõ yêu cầu cho AI.");return}}
+      if(ctl)ctl.abort();ctl=new AbortController();
+      msg("AI đang viết…");$("aiout").value="";
+      getData().then(function(d){
+        var p;
+        if(task==="tpl")p="Dưới đây là BÀI MẪU mà người dùng đã đăng trước đây, và DỮ LIỆU MỚI của bảng giá thu mua. Hãy viết bài mới theo đúng bài mẫu: giữ nguyên ngôn ngữ, giọng văn, cấu trúc, emoji, ký hiệu, hashtag, cách xuống dòng và cách ghi giá. Chỉ thay phần nội dung theo dữ liệu mới (tên sản phẩm, giá, địa điểm). Nếu bài mẫu có danh sách món thì viết danh sách mới theo đúng định dạng từng dòng đó, đủ số món của dữ liệu mới. Không thêm ý mới, không bịa giá, không giải thích, không dùng markdown, chỉ trả về bài hoàn chỉnh.\n\nBÀI MẪU:\n"+tpl+"\n\nDỮ LIỆU MỚI:\n"+ctx(d);
+        else p="Bạn là người viết nội dung quảng cáo cho cửa hàng thu mua (買取). Viết bằng "+lang+", giọng "+tone+". Không giải thích, không dùng markdown, chỉ trả về nội dung dùng được ngay. Không bịa giá hoặc thông tin ngoài dữ liệu.\n\nDữ liệu cửa hàng:\n"+ctx(d)+"\n\nYêu cầu: "+t;
+        return sample(p,{signal:ctl.signal,cache:false,modelTier:"quick",onText:function(r){$("aiout").value=r.text}});
+      }).then(function(r){
+        $("aiout").value=(r.text||"").trim();msg(r.truncated?"Kết quả bị cắt bớt, hãy bấm viết lại.":"Xong. Bạn sửa được trực tiếp rồi bấm nút bên dưới để dùng.");
+      }).catch(function(e){
+        if(e&&e.name==="AbortError")return;
+        var c=e&&e.code;
+        msg(c==="rate_limited"?"AI đang bận, thử lại sau ít phút.":c==="not_granted"?"Bạn chưa cho phép dùng AI.":"Không viết được lúc này. Thử lại sau.");
+      });
+    }
+    document.querySelectorAll(".aibtn").forEach(function(b){b.onclick=function(){run(b.dataset.t)}});
+    $("aigo").onclick=function(){run("free")};
+    $("aitplgo").onclick=function(){run("tpl")};
+    $("aiS").onclick=function(){var v=$("aiout").value.split("\n").filter(function(x){return x.trim()})[0];if(v){$("slogan").value=v.trim();drawSheet();msg("Đã dùng làm khẩu hiệu.")}};
+    $("aiN").onclick=function(){var v=$("aiout").value.trim();if(v){$("foot").value=v;drawSheet();msg("Đã dùng làm ghi chú cuối bảng.")}};
+    $("aiC").onclick=function(){
+      var t=$("aiout").value;if(!t)return;
+      function fb(){$("aiout").select();try{document.execCommand("copy");msg("Đã sao chép.")}catch(e){msg("Hãy bôi đen và sao chép thủ công.")}}
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){msg("Đã sao chép.")},fb);else fb();
+    };
+  }).catch(function(){});
+})();
 $("reset").onclick=function(){if(confirm("Xóa hết nội dung đã nhập?")){try{localStorage.removeItem(KEY)}catch(e){}dbx("readwrite",function(st){return st.delete("__current")}).catch(function(){}).then(function(){location.reload()})}};
 $("bulk").onclick=function(){$("bulkf").click()};
 $("bulkf").onchange=function(e){
